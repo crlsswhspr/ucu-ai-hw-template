@@ -5,36 +5,57 @@ course: Artificial Intelligence · UCU
 date: 2026-12-12
 ---
 
-## Introduction
+# Experiment Report
 
-Write your report here using regular **Markdown**. This text is an example — replace it.
+## 1. Objective, Data and Evaluation
 
-## Method
+Train-датасет складався з **1 526 прикладів**, які було поділено у пропорції **80% / 20%** для тренування та валідації відповідно. Розділення виконувалося зі **стратифікацією за `skill`**, щоб у обох вибірках була представлена кожна категорія.
 
-Inline math works with single dollars: $f(x) = \sigma(Wx + b)$. Display math uses double dollars:
+**Основна метрика** — Exact-match accuracy:
 
 $$
-\mathcal{L}(\theta) = -\frac{1}{N}\sum_{i=1}^{N} y_i \log \hat{y}_i
+\text{Accuracy} = \frac{\text{Correct predictions}}{\text{All predictions}}
 $$
 
-Code blocks are highlighted:
+Щоб запобігти **data leakage**, номери валідаційних рядків зберігаються в окремому файлі й надалі використовуються без змін.
 
-```python
-def accuracy(y_true, y_pred):
-    return (y_true == y_pred).mean()
-```
+## 2. Inference and Prompting
 
-## Results
+Було порівняно **дві моделі** (Gemma-3-4B та MamayLM-4B) із **трьома prompting-стратегіями**:
 
-| Model    | Accuracy | F1   |
-|----------|----------|------|
-| Baseline | 0.71     | 0.68 |
-| Ours     | 0.84     | 0.82 |
+| Стратегія | Опис |
+|---|---|
+| **Zero-shot** | Модель отримує лише задачу та інструкцію. |
+| **Chain-of-Thought (CoT)** | Задача та інструкція, а також модель має генерувати проміжні обчислення. |
+| **Few-shot** | Задача та інструкція, а також схожі приклади з правильними відповідями. |
 
-Images go into the `images/` folder:
+Для всіх 6 конфігурацій використовувався **greedy decoding** (обирається токен із найвищою ймовірністю).
 
-<!-- ![Training loss](images/loss.png) -->
+> **Найкраща конфігурація:** MamayLM + Few-shot — **70.16%**
 
-## Conclusion
+## 3. Fine-tuning
 
-> Summarize your findings here.
+### Вибір базової моделі
+
+Базовою моделлю обрано **MamayLM-4B**, оскільки вона показала найвищу точність (70.16%) з Few-shot prompting на попередньому етапі.
+
+### Підхід
+
+Для підвищення точності було застосовано **Tool-based approach**: модель генерує математичні вирази, а їх обчислення виконує **Python**.
+
+### Підготовка даних
+
+- Як модель-вчитель використано **Qwen3-4B**, яка генерувала математичні вирази.
+- Правильність виразів перевірялася за допомогою Python.
+
+### Навчання
+
+- Метод: **Supervised Fine-Tuning (SFT)** з використанням **QLoRA**.
+- QLoRA обрано замість звичайної LoRA, щоб зменшити використання GPU-пам'яті.
+- Базові ваги моделі залишалися **замороженими**, оновлювалися лише параметри **LoRA-адаптера**.
+
+### Результат
+
+Після донавчання MamayLM самостійно генерує математичні вирази, а Python їх обчислює.
+
+> **Точність у першому експерименті зросла з 70.16% до 91.15%.**
